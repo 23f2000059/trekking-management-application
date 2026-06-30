@@ -11,9 +11,10 @@ class User(UserMixin,db.Model):
     full_name=db.Column(db.String(100),nullable=False)
     email=db.Column(db.String(150),unique=True,nullable=False)
     phone_number=db.Column(db.String(15),unique=True,nullable=False)
-    password=db.Column(db.String(20),nullable=False)
+    password=db.Column(db.String(300),nullable=False)
     role=db.Column(db.String(20),nullable=False,default='user')
     is_active=db.Column(db.Boolean,default=True)
+    approved=db.Column(db.Boolean,default=False)
     bookings=db.relationship("Bookings",backref="user")
     staffProfile=db.relationship('StaffProfile',backref='user',uselist=False)
 
