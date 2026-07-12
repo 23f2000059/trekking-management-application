@@ -32,6 +32,10 @@ class Trek(db.Model):
     end_date=db.Column(db.Date,nullable=False)
     description=db.Column(db.String(150),nullable=True)
     bookings=db.relationship("Bookings",backref="trek")
+    assigned_staff_id = db.Column(db.Integer,db.ForeignKey("users.id"),nullable=True)
+    staff = db.relationship("User",foreign_keys=[assigned_staff_id])
+    status = db.Column(db.String(20),nullable=False,default="Pending")
+
 
 class Bookings(db.Model):
     __tablename__="bookings"

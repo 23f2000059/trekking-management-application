@@ -298,7 +298,6 @@ def edit_staff(id):
     profile = staff.staffProfile
 
     if request.method == "POST":
-
         staff.username = request.form["username"]
         staff.full_name = request.form["full_name"]
         staff.email = request.form["email"]
@@ -306,7 +305,6 @@ def edit_staff(id):
 
         if request.form["password"] != "":
             staff.password = request.form["password"]
-
         profile.gender = request.form["gender"]
         profile.experience = request.form["experience"]
         profile.specialization = request.form["specialization"]
@@ -316,13 +314,9 @@ def edit_staff(id):
                 request.form["date_of_birth"],
                 "%Y-%m-%d"
             ).date()
-
         db.session.commit()
-
         flash("Staff Updated Successfully")
-
         return redirect(url_for("manage_staff"))
-
     return render_template(
         "edit_staff.html",
         staff=staff,
@@ -331,25 +325,68 @@ def edit_staff(id):
 
 @app.route("/admin/delete_staff/<int:id>")
 def delete_staff(id):
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    staff = User.query.get_or_404(id)
+    if staff.staffProfile:
+        db.session.delete(staff.staffProfile)
+    db.session.delete(staff)
+    db.session.commit()
+    flash("Staff Deleted Successfully")
+    return redirect(url_for("manage_staff"))
+
+@app.route("/admin/assign_staff/<int:trek_id>", methods=["GET", "POST"])
+def assign_staff(trek_id):
 
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    trek = Trek.query.get_or_404(trek_id)
+    staff_members = User.query.filter_by(role="staff").all()
+    if request.method == "POST":
+        trek.assigned_staff_id = request.form["staff_id"]
+        db.session.commit()
+        flash("Staff Assigned Successfully")
+        return redirect(url_for("manage_treks"))
+    return render_template(
+        "assign_staff.html",
+        trek=trek,
+        staff_members=staff_members
+    )
 
-    staff = User.query.get_or_404(id)
+@app.route("/admin/users")
+def manage_users():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    users = User.query.filter(User.role == "user").all()
+    return render_template(
+        "manage_users.html",
+        users=users
+    )
 
-    if staff.staffProfile:
-        db.session.delete(staff.staffProfile)
-
-    db.session.delete(staff)
-
+@app.route("/admin/deactivate_user/<int:user_id>")
+def deactivate_user(user_id):
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    user = User.query.get_or_404(user_id)
+    user.is_active = False
     db.session.commit()
+    flash("User Deactivated Successfully")
+    return redirect(url_for("manage_users"))
 
-    flash("Staff Deleted Successfully")
-
-    return redirect(url_for("manage_staff"))
-
-
+@app.route("/admin/bookings")
+def booking_records():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    bookings = Bookings.query.all()
+    return render_template(
+        "booking_records.html",
+        bookings=bookings
+    )
 if __name__ == "__main__":
     app.run(debug=True)
 
