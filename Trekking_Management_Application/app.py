@@ -1,6 +1,7 @@
 from flask import Flask,render_template,request,redirect,url_for,flash,session
-from models import db,User
+from models import *
 from werkzeug.security import generate_password_hash,check_password_hash
+from datetime import datetime
 
 app = Flask(__name__)
 
@@ -16,7 +17,7 @@ db.init_app(app)
 def admin():
     admin_exist=User.query.filter_by(role='admin').first()
     if admin_exist is None:
-        admin_new=User(username='admin',full_name='admin',email='admin@gmail.com',phone_number='1234567890',password='admin',role='admin')
+        admin_new=User(username='admin',full_name='admin',email='admin@gmail.com',phone_number='1234567890',password=generate_password_hash("admin123"),role='admin')
         db.session.add(admin_new)
         db.session.commit()
         print("new admin created")
@@ -114,7 +115,12 @@ def admin_dashboard():
         flash("please login first")
         return redirect(url_for("login"))
     
-    return render_template("admin_dashboard.html")
+    total_users=User.query.filter_by(role='user').count()
+    total_staff=User.query.filter_by(role='staff').count()
+    total_treks=Trek.query.count()
+    total_bookings=Bookings.query.count()
+
+    return render_template("admin_dashboard.html",total_users=total_users,total_staff=total_staff,total_treks=total_treks,total_bookings=total_bookings)
 
 @app.route("/staff") 
 def staff_dashboard():
@@ -137,6 +143,212 @@ def logout():
     session.clear()
     flash("logged out successfully")
     return redirect(url_for("homepage"))
+
+@app.route("/admin/treks")
+def manage_treks():
+    if "user_id" not in session:
+        flash("please login first")
+        return redirect(url_for("login"))
+    
+    treks=Trek.query.all()
+    return render_template("manage_treks.html",treks=treks)
+
+@app.route("/admin/add_trek",methods=["GET","POST"])
+def add_trek():
+    if "user_id" not in session:
+        flash("please login first")
+        return redirect(url_for("login"))
+    if request.method=="POST":
+        start_date=datetime.strptime(request.form["start_date"], "%Y-%m-%d").date()
+        end_date = datetime.strptime(request.form["end_date"], "%Y-%m-%d").date()
+
+        trek=Trek(trek_name=request.form["trek_name"],
+                  location=request.form["location"],
+                  difficulty=request.form["difficulty"],
+                  duration=request.form["duration"],
+                  available_slots=request.form["available_slots"],
+                  start_date=start_date,
+                  end_date=end_date,
+                  description=request.form["description"])
+
+        db.session.add(trek)
+        db.session.commit()
+
+        flash("trek added successfully")
+
+        return redirect(url_for("manage_treks"))
+    return render_template("add_trek.html")
+    
+
+
+
+@app.route("/admin/edit_trek/<int:trek_id>",methods=["GET","POST"])
+def edit_trek(trek_id):
+    if "user_id" not in session:
+        flash("please login first")
+        return redirect(url_for("login"))
+    
+    trek=Trek.query.get_or_404(trek_id)
+    if request.method=="POST":
+        start_date=datetime.strptime(request.form["start_date"], "%Y-%m-%d").date()
+        end_date = datetime.strptime(request.form["end_date"], "%Y-%m-%d").date()
+
+       
+        trek.trek_name=request.form["trek_name"]
+        trek.location=request.form["location"]
+        trek.difficulty=request.form["difficulty"]
+        trek.duration=request.form["duration"]
+        trek.available_slots=request.form["available_slots"]
+        trek.start_date = start_date
+        trek.end_date = end_date
+        trek.description=request.form["description"]
+        
+        db.session.add(trek)
+        db.session.commit()
+
+        flash("trek updated successfully")
+
+        return redirect(url_for("manage_treks"))
+    return render_template("edit_trek.html",trek=trek)
+        
+@app.route("/admin/delete_trek/<int:trek_id>")
+def delete_trek(trek_id): 
+    if "user_id" not in session:
+        flash("please login first")
+        return redirect(url_for("login"))
+    trek = Trek.query.get_or_404(trek_id)
+
+    db.session.delete(trek)
+    db.session.commit()
+
+    flash("Trek deleted successfully")
+
+    return redirect(url_for("manage_treks"))      
+
+@app.route("/admin/staff")
+def manage_staff():
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    staffs = User.query.filter_by(role="staff").all()
+
+    return render_template(
+        "manage_staff.html",
+        staffs=staffs
+    )
+
+@app.route("/admin/add_staff", methods=["GET","POST"])
+def add_staff():
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+
+        user = User(
+            username=request.form["username"],
+            full_name=request.form["full_name"],
+            email=request.form["email"],
+            phone_number=request.form["phone_number"],
+            password=request.form["password"],
+            role="staff",
+            approved=True
+        )
+
+        db.session.add(user)
+        db.session.commit()
+
+        dob = None
+        if request.form["date_of_birth"]:
+            dob = datetime.strptime(
+                request.form["date_of_birth"],
+                "%Y-%m-%d"
+            ).date()
+
+        profile = StaffProfile(
+            user_id=user.id,
+            date_of_birth=dob,
+            gender=request.form["gender"],
+            experience=request.form["experience"],
+            specialization=request.form["specialization"]
+        )
+
+        db.session.add(profile)
+        db.session.commit()
+
+        flash("Staff Added Successfully")
+
+        return redirect(url_for("manage_staff"))
+
+    return render_template("add_staff.html")
+
+
+@app.route("/admin/edit_staff/<int:id>", methods=["GET","POST"])
+def edit_staff(id):
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    staff = User.query.get_or_404(id)
+
+    profile = staff.staffProfile
+
+    if request.method == "POST":
+
+        staff.username = request.form["username"]
+        staff.full_name = request.form["full_name"]
+        staff.email = request.form["email"]
+        staff.phone_number = request.form["phone_number"]
+
+        if request.form["password"] != "":
+            staff.password = request.form["password"]
+
+        profile.gender = request.form["gender"]
+        profile.experience = request.form["experience"]
+        profile.specialization = request.form["specialization"]
+
+        if request.form["date_of_birth"]:
+            profile.date_of_birth = datetime.strptime(
+                request.form["date_of_birth"],
+                "%Y-%m-%d"
+            ).date()
+
+        db.session.commit()
+
+        flash("Staff Updated Successfully")
+
+        return redirect(url_for("manage_staff"))
+
+    return render_template(
+        "edit_staff.html",
+        staff=staff,
+        profile=profile
+    )
+
+@app.route("/admin/delete_staff/<int:id>")
+def delete_staff(id):
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    staff = User.query.get_or_404(id)
+
+    if staff.staffProfile:
+        db.session.delete(staff.staffProfile)
+
+    db.session.delete(staff)
+
+    db.session.commit()
+
+    flash("Staff Deleted Successfully")
+
+    return redirect(url_for("manage_staff"))
+
 
 if __name__ == "__main__":
     app.run(debug=True)
