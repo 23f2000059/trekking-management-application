@@ -125,10 +125,27 @@ def admin_dashboard():
 @app.route("/staff") 
 def staff_dashboard():
     if "user_id" not in session:
-        flash("please login first")
+        flash("Please login first")
         return redirect(url_for("login"))
-    
-    return render_template("staff_dashboard.html")
+
+    assigned_treks = Trek.query.filter_by(
+        assigned_staff_id=session["user_id"]
+    ).all()
+
+    assigned_trek_count = len(assigned_treks)
+
+    registered_trekkers = 0
+
+    for trek in assigned_treks:
+        registered_trekkers += Bookings.query.filter_by(
+            trek_id=trek.trek_id
+        ).count()
+
+    return render_template(
+        "staff_dashboard.html",
+        assigned_trek_count=assigned_trek_count,
+        registered_trekkers=registered_trekkers
+    )
 
 @app.route("/user") 
 def user_dashboard():
@@ -263,7 +280,7 @@ def add_staff():
             full_name=request.form["full_name"],
             email=request.form["email"],
             phone_number=request.form["phone_number"],
-            password=request.form["password"],
+            password=generate_password_hash(request.form["password"]),
             role="staff",
             approved=True
         )
@@ -478,6 +495,63 @@ def edit_profile():
     return render_template(
         "edit_profile.html",
         user=user
+    )
+
+@app.route("/staff/treks")
+def view_assigned_treks():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    treks = Trek.query.filter_by(
+        assigned_staff_id=session["user_id"]
+    ).all()
+
+    return render_template(
+        "assigned_treks.html",
+        treks=treks
+    )
+
+@app.route("/staff/participants/<int:trek_id>")
+def view_participants(trek_id):
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    trek = Trek.query.get_or_404(trek_id)
+  
+    if trek.assigned_staff_id != session["user_id"]:
+        flash("You are not authorized to view this trek.")
+        return redirect(url_for("view_assigned_treks"))
+    bookings = Bookings.query.filter_by(
+        trek_id=trek_id
+    ).all()
+    return render_template(
+        "participants.html",
+        trek=trek,
+        bookings=bookings
+    )
+
+@app.route("/staff/update_trek/<int:trek_id>", methods=["GET", "POST"])
+def update_trek(trek_id):
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    trek = Trek.query.get_or_404(trek_id)
+
+    if trek.assigned_staff_id != session["user_id"]:
+        flash("Unauthorized Access")
+        return redirect(url_for("view_assigned_treks"))
+
+    if request.method == "POST":
+        trek.available_slots = request.form["available_slots"]
+        trek.status = request.form["status"]
+        db.session.commit()
+        flash("Trek Updated Successfully")
+        return redirect(url_for("view_assigned_treks"))
+
+    return render_template(
+        "update_trek.html",
+        trek=trek
     )
 
 if __name__ == "__main__":

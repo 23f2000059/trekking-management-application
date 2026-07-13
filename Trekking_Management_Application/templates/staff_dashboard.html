@@ -1,23 +1,46 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Register</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    </head>
-    <body class="bg-light">
-        <div class="container mt-5">
-        <div class="card shadow">
-        <div class="card-header text-center">
-            <h2>welcome staff</h2>
-        <p class="lead">
-            hello
-            <strong> {{session["username"]}}</strong>
-        </p> 
-             <a href="{{ url_for('logout')}}" class="btn btn-danger"> logout</a>>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+    content="width=device-width, initial-scale=1.0">
+    <title>Staff Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-5">
+        <h2>
+            Welcome Staff
+        </h2>
+        <hr>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card text-center p-4">
+                    <h4>
+                        Assigned Treks
+                    </h4>
+                    <h2>
+                        {{ assigned_trek_count }}
+                    </h2>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card text-center p-4">
+                    <h4>
+                        Registered Trekkers
+                    </h4>
+                    <h2>
+                        {{ registered_trekkers }}
+                    </h2>
+                </div>
+            </div>
         </div>
-        </div>
-        </div>
-    </body>
+        <br>
+        <a href="{{ url_for('view_assigned_treks') }}"
+        class="btn btn-success">
+        View Assigned Treks
+        </a>
+    </div>
+</body>
 </html>
