@@ -135,9 +135,19 @@ def user_dashboard():
     if "user_id" not in session:
         flash("please login first")
         return redirect(url_for("login"))
-    
-    return render_template("user_dashboard.html")
 
+    total_bookings = Bookings.query.filter_by(
+    user_id=session["user_id"]
+    ).count()
+
+    available_treks = Trek.query.count()
+
+    return render_template(
+        "user_dashboard.html",
+        total_bookings=total_bookings,
+        available_treks=available_treks
+    )
+    
 @app.route("/logout")
 def logout():
     session.clear()
@@ -387,6 +397,89 @@ def booking_records():
         "booking_records.html",
         bookings=bookings
     )
+
+@app.route("/user/treks")
+def browse_treks():
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    treks = Trek.query.all()
+
+    return render_template(
+        "browse_treks.html",
+        treks=treks
+    )
+
+@app.route("/user/book/<int:trek_id>")
+def book_trek(trek_id):
+
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    trek = Trek.query.get_or_404(trek_id)
+
+    if trek.available_slots <= 0:
+
+        flash("No slots available")
+        return redirect(url_for("browse_treks"))
+
+    booking = Bookings(user_id=session["user_id"],trek_id=trek.trek_id,booking_date=datetime.today().date(),status="Booked",
+        payment_status="Pending")
+
+    db.session.add(booking)
+    trek.available_slots -= 1
+    db.session.commit()
+
+    flash("Booking Successful")
+
+    return redirect(url_for("my_bookings"))
+
+@app.route("/user/bookings")
+def my_bookings():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    bookings = Bookings.query.filter_by(
+        user_id=session["user_id"]
+    ).all()
+
+    return render_template("my_bookings.html",bookings=bookings)
+
+@app.route("/user/profile")
+def user_profile():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    user = User.query.get_or_404(session["user_id"])
+
+    return render_template("profile.html",user=user)
+
+@app.route("/user/edit_profile", methods=["GET", "POST"])
+def edit_profile():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    user = User.query.get_or_404(session["user_id"])
+
+    if request.method == "POST":
+        user.full_name = request.form["full_name"]
+        user.email = request.form["email"]
+        user.phone_number = request.form["phone_number"]
+
+        db.session.commit()
+        flash("Profile Updated Successfully")
+        return redirect(url_for("user_profile"))
+
+    return render_template(
+        "edit_profile.html",
+        user=user
+    )
+
 if __name__ == "__main__":
     app.run(debug=True)
 
