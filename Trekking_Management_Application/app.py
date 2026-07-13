@@ -417,12 +417,26 @@ def booking_records():
 
 @app.route("/user/treks")
 def browse_treks():
-
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
 
-    treks = Trek.query.all()
+    search = request.args.get("search", "")
+    location = request.args.get("location", "")
+    difficulty = request.args.get("difficulty", "")
+
+    treks = Trek.query
+
+    if search:
+        treks = treks.filter(Trek.trek_name.ilike(f"%{search}%"))
+
+    if location:
+        treks = treks.filter(Trek.location.ilike(f"%{location}%"))
+
+    if difficulty:
+        treks = treks.filter(Trek.difficulty == difficulty)
+
+    treks = treks.all()
 
     return render_template(
         "browse_treks.html",
@@ -431,27 +445,41 @@ def browse_treks():
 
 @app.route("/user/book/<int:trek_id>")
 def book_trek(trek_id):
-
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
 
     trek = Trek.query.get_or_404(trek_id)
 
-    if trek.available_slots <= 0:
-
-        flash("No slots available")
+    if trek.status != "Open":
+        flash("This trek is not open for booking.")
         return redirect(url_for("browse_treks"))
 
-    booking = Bookings(user_id=session["user_id"],trek_id=trek.trek_id,booking_date=datetime.today().date(),status="Booked",
-        payment_status="Pending")
+    if trek.available_slots <= 0:
+        flash("No slots available.")
+        return redirect(url_for("browse_treks"))
+
+    existing_booking = Bookings.query.filter_by(
+        user_id=session["user_id"],
+        trek_id=trek.trek_id
+    ).first()
+
+    if existing_booking:
+        flash("You have already booked this trek.")
+        return redirect(url_for("browse_treks"))
+
+    booking = Bookings(
+        user_id=session["user_id"],
+        trek_id=trek.trek_id,
+        booking_date=datetime.today().date(),
+        status="Booked",
+        payment_status="Pending"
+    )
 
     db.session.add(booking)
     trek.available_slots -= 1
     db.session.commit()
-
     flash("Booking Successful")
-
     return redirect(url_for("my_bookings"))
 
 @app.route("/user/bookings")
@@ -464,7 +492,10 @@ def my_bookings():
         user_id=session["user_id"]
     ).all()
 
-    return render_template("my_bookings.html",bookings=bookings)
+    return render_template(
+        "my_bookings.html",
+        bookings=bookings
+    )
 
 @app.route("/user/profile")
 def user_profile():
