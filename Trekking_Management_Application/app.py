@@ -568,22 +568,40 @@ def update_trek(trek_id):
         flash("Please login first")
         return redirect(url_for("login"))
     trek = Trek.query.get_or_404(trek_id)
-
     if trek.assigned_staff_id != session["user_id"]:
         flash("Unauthorized Access")
         return redirect(url_for("view_assigned_treks"))
-
     if request.method == "POST":
-        trek.available_slots = request.form["available_slots"]
+        trek.available_slots = int(request.form["available_slots"])
         trek.status = request.form["status"]
         db.session.commit()
-        flash("Trek Updated Successfully")
+        flash("Trek updated successfully!")
         return redirect(url_for("view_assigned_treks"))
 
+    return render_template("update_trek.html", trek=trek)
+
+@app.route("/staff/booking/<int:booking_id>", methods=["GET", "POST"])
+def update_booking_status(booking_id):
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+
+    booking = Bookings.query.get_or_404(booking_id)
+    trek = Trek.query.get_or_404(booking.trek_id)
+    if trek.assigned_staff_id != session["user_id"]:
+        flash("Unauthorized Access")
+        return redirect(url_for("view_assigned_treks"))
+    if request.method == "POST":
+        booking.status = request.form["status"]
+        db.session.commit()
+        flash("Booking Status Updated")
+        return redirect(url_for("view_participants",trek_id=trek.trek_id))
+
     return render_template(
-        "update_trek.html",
-        trek=trek
+        "update_booking.html",
+        booking=booking
     )
+
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -16,7 +16,8 @@
                     <th>Name</th>
                     <th>Email</th>
                     <th>Phone</th>
-                    <th>Status</th>
+                    <th>Booking Status</th>
+                    <th>Action</th>   
                 </tr>
             </thead>
             <tbody>
@@ -27,6 +28,13 @@
                     <td>{{ booking.user.email }}</td>
                     <td>{{ booking.user.phone_number }}</td>
                     <td>{{ booking.status }}</td>
+                    <td>
+                        <a href="{{ url_for('update_booking_status',
+                        booking_id=booking.booking_id) }}"
+                        class="btn btn-warning btn-sm">
+                        Update Status
+                        </a>
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
