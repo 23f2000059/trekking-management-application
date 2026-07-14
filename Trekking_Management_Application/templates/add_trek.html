@@ -3,42 +3,100 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Add trek</title>
+        <title>Add Trek | Trekking Management System</title>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+        <style>
+            body{
+                background-color:#f8f9fa;
+            }
+            .trek-card{
+                max-width:650px;
+                margin:auto;
+                margin-top:40px;
+            }
+            .card{
+                border:none;
+                border-radius:10px;
+            }
+            .card-header{
+                background:#198754;
+                color:white;
+                font-size:22px;
+                font-weight:bold;
+                border-radius:10px 10px 0 0 !important;
+            }
+            .btn-success{
+                width:100%;
+            }
+            a{
+                text-decoration:none;
+                }
+        </style>
     </head>
     <body >
-        <div class="container mt-5">
-        <h2 > Add trek</h2>
+        <div class="container">
+            <div class="trek-card">
+                <div class="card shadow-sm">
+                    <div class="card-header text-center">
+                        Add Trek
+                    </div>
+        <div class="card-body">
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-warning">
+                {{ message }}
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
         <form method="POST">
+            <label class="form-label">Trek Name</label>
             <input class="form-control mb-3"
-            name="trek_name" placeholder="Trek Name">
+            name="trek_name" placeholder="Trek Name" required>
+            <label class="form-label">Location</label>
             <input class="form-control mb-3"
-            name="location" placeholder="Location">
-            <input class="form-control mb-3"
-            name="difficulty" placeholder="Difficulty">
+            name="location" placeholder="Location" required>
+            <label class="form-label">Difficulty</label>
+            <select class="form-select mb-3" name="difficulty">
+                <option value="">Select Difficulty</option>
+                <option>Easy</option>
+                <option>Moderate</option>
+                <option>Difficult</option>
+            </select>
+            <label class="form-label">Duration (Days)</label>
             <input type="number"
             class="form-control mb-3"
-            name="duration">
+            name="duration"
+            placeholder="Number of days" required>
+            <label class="form-label">Available Slots</label>
             <input type="number"
             class="form-control mb-3"
-            name="available_slots">
-            <label>Start Date</label>
+            name="available_slots"
+            placeholder="Total slots" required>
+            <label class="form-label">Start Date</label>
             <input type="date"
             class="form-control mb-3"
             name="start_date">
-            <label>End Date</label>
+            <label class="form-label">End Date</label>
             <input type="date" 
             class="form-control mb-3"
             name="end_date">
-            <textarea class="form-control mb-3"
-            name="description" placeholder="Description"></textarea>
-
+            <label class="form-label">Description</label>
+            <textarea class="form-control mb-3" rows="2"
+            name="description" placeholder="Enter Trek Description"></textarea>
             <button type="submit" class="btn btn-success">
                 Add Trek
             </button>
-            
+            <div class="text-center mt-3">
+                <a href="{{ url_for('manage_treks') }}"
+                class="btn btn-outline-secondary btn-sm">
+                Back
+            </a>
+        </div>
         </form>
-        
+        </div>
+        </div>
         </div>
     </body>
 </html>

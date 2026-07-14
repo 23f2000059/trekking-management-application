@@ -61,12 +61,10 @@ def register():
         flash("phone number already exists")
         return redirect(url_for("register"))
               
-    
     if len(password)<8:
         flash("password must be atleast 8 chatacters")
         return redirect(url_for("register"))
     
-
     hashed_password=generate_password_hash(password)
 
     new_user=User(username=username,full_name=full_name,email=email,phone_number=phone_number,password=hashed_password,role=role)
@@ -114,6 +112,9 @@ def admin_dashboard():
     if "user_id" not in session:
         flash("please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     
     total_users=User.query.filter_by(role='user').count()
     total_staff=User.query.filter_by(role='staff').count()
@@ -126,6 +127,9 @@ def admin_dashboard():
 def staff_dashboard():
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "staff":
+        flash("Access Denied")
         return redirect(url_for("login"))
 
     assigned_treks = Trek.query.filter_by(
@@ -152,6 +156,9 @@ def user_dashboard():
     if "user_id" not in session:
         flash("please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     total_bookings = Bookings.query.filter_by(
     user_id=session["user_id"]
@@ -177,6 +184,10 @@ def manage_treks():
         flash("please login first")
         return redirect(url_for("login"))
     
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
+    
     treks=Trek.query.all()
     return render_template("manage_treks.html",treks=treks)
 
@@ -185,9 +196,26 @@ def add_trek():
     if "user_id" not in session:
         flash("please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     if request.method=="POST":
         start_date=datetime.strptime(request.form["start_date"], "%Y-%m-%d").date()
         end_date = datetime.strptime(request.form["end_date"], "%Y-%m-%d").date()
+
+        existing_trek = Trek.query.filter_by(trek_name=request.form["trek_name"]).first()
+
+        if existing_trek:
+            flash("Trek already exists")
+            return redirect(url_for("add_trek"))
+
+        if end_date < start_date:
+            flash("End date cannot be before start date")
+            return redirect(url_for("add_trek"))
+
+        if int(request.form["available_slots"]) <= 0:
+            flash("Available slots must be greater than 0")
+            return redirect(url_for("add_trek"))
 
         trek=Trek(trek_name=request.form["trek_name"],
                   location=request.form["location"],
@@ -196,7 +224,8 @@ def add_trek():
                   available_slots=request.form["available_slots"],
                   start_date=start_date,
                   end_date=end_date,
-                  description=request.form["description"])
+                  description=request.form["description"],
+                  status="Open")
 
         db.session.add(trek)
         db.session.commit()
@@ -205,14 +234,14 @@ def add_trek():
 
         return redirect(url_for("manage_treks"))
     return render_template("add_trek.html")
-    
-
-
 
 @app.route("/admin/edit_trek/<int:trek_id>",methods=["GET","POST"])
 def edit_trek(trek_id):
     if "user_id" not in session:
         flash("please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
         return redirect(url_for("login"))
     
     trek=Trek.query.get_or_404(trek_id)
@@ -220,6 +249,13 @@ def edit_trek(trek_id):
         start_date=datetime.strptime(request.form["start_date"], "%Y-%m-%d").date()
         end_date = datetime.strptime(request.form["end_date"], "%Y-%m-%d").date()
 
+        if end_date < start_date:
+            flash("End date cannot be before start date")
+            return redirect(url_for("edit_trek", trek_id=trek_id))
+
+        if int(request.form["available_slots"]) <= 0:
+            flash("Available slots must be greater than 0")
+            return redirect(url_for("edit_trek", trek_id=trek_id))
        
         trek.trek_name=request.form["trek_name"]
         trek.location=request.form["location"]
@@ -243,7 +279,14 @@ def delete_trek(trek_id):
     if "user_id" not in session:
         flash("please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     trek = Trek.query.get_or_404(trek_id)
+
+    if trek.bookings:
+        flash("Cannot delete trek because bookings already exist.")
+        return redirect(url_for("manage_treks"))
 
     db.session.delete(trek)
     db.session.commit()
@@ -258,6 +301,9 @@ def manage_staff():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     staffs = User.query.filter_by(role="staff").all()
 
@@ -268,12 +314,21 @@ def manage_staff():
 
 @app.route("/admin/add_staff", methods=["GET","POST"])
 def add_staff():
-
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     if request.method == "POST":
+        if User.query.filter_by(username=request.form["username"]).first():
+            flash("Username already exists")
+            return redirect(url_for("add_staff"))
+
+        if User.query.filter_by(email=request.form["email"]).first():
+            flash("Email already exists")
+            return redirect(url_for("add_staff"))
 
         user = User(
             username=request.form["username"],
@@ -283,6 +338,7 @@ def add_staff():
             password=generate_password_hash(request.form["password"]),
             role="staff",
             approved=True
+
         )
 
         db.session.add(user)
@@ -319,6 +375,9 @@ def edit_staff(id):
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     staff = User.query.get_or_404(id)
 
@@ -331,7 +390,7 @@ def edit_staff(id):
         staff.phone_number = request.form["phone_number"]
 
         if request.form["password"] != "":
-            staff.password = request.form["password"]
+            staff.password = generate_password_hash(request.form["password"])
         profile.gender = request.form["gender"]
         profile.experience = request.form["experience"]
         profile.specialization = request.form["specialization"]
@@ -355,7 +414,14 @@ def delete_staff(id):
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     staff = User.query.get_or_404(id)
+    assigned_trek = Trek.query.filter_by(assigned_staff_id=id).first()
+    if assigned_trek:
+        flash("Cannot delete staff because they are assigned to a trek.")
+        return redirect(url_for("manage_staff"))
     if staff.staffProfile:
         db.session.delete(staff.staffProfile)
     db.session.delete(staff)
@@ -368,6 +434,9 @@ def assign_staff(trek_id):
 
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
         return redirect(url_for("login"))
     trek = Trek.query.get_or_404(trek_id)
     staff_members = User.query.filter_by(role="staff").all()
@@ -387,6 +456,9 @@ def manage_users():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     users = User.query.filter(User.role == "user").all()
     return render_template(
         "manage_users.html",
@@ -397,6 +469,9 @@ def manage_users():
 def deactivate_user(user_id):
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
         return redirect(url_for("login"))
     user = User.query.get_or_404(user_id)
     user.is_active = False
@@ -409,6 +484,9 @@ def booking_records():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "admin":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     bookings = Bookings.query.all()
     return render_template(
         "booking_records.html",
@@ -419,6 +497,9 @@ def booking_records():
 def browse_treks():
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
         return redirect(url_for("login"))
 
     search = request.args.get("search", "")
@@ -447,6 +528,9 @@ def browse_treks():
 def book_trek(trek_id):
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
         return redirect(url_for("login"))
 
     trek = Trek.query.get_or_404(trek_id)
@@ -487,6 +571,9 @@ def my_bookings():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     bookings = Bookings.query.filter_by(
         user_id=session["user_id"]
@@ -502,6 +589,9 @@ def user_profile():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     user = User.query.get_or_404(session["user_id"])
 
     return render_template("profile.html",user=user)
@@ -511,10 +601,17 @@ def edit_profile():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "user":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     user = User.query.get_or_404(session["user_id"])
 
     if request.method == "POST":
+        existing_email = User.query.filter_by(email=request.form["email"]).first()
+        if existing_email and existing_email.id != user.id:
+            flash("Email already exists")
+            return redirect(url_for("edit_profile"))
         user.full_name = request.form["full_name"]
         user.email = request.form["email"]
         user.phone_number = request.form["phone_number"]
@@ -533,6 +630,9 @@ def view_assigned_treks():
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "staff":
+        flash("Access Denied")
+        return redirect(url_for("login"))
 
     treks = Trek.query.filter_by(
         assigned_staff_id=session["user_id"]
@@ -547,6 +647,9 @@ def view_assigned_treks():
 def view_participants(trek_id):
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "staff":
+        flash("Access Denied")
         return redirect(url_for("login"))
     trek = Trek.query.get_or_404(trek_id)
   
@@ -567,11 +670,17 @@ def update_trek(trek_id):
     if "user_id" not in session:
         flash("Please login first")
         return redirect(url_for("login"))
+    if session.get("role") != "staff":
+        flash("Access Denied")
+        return redirect(url_for("login"))
     trek = Trek.query.get_or_404(trek_id)
     if trek.assigned_staff_id != session["user_id"]:
         flash("Unauthorized Access")
         return redirect(url_for("view_assigned_treks"))
     if request.method == "POST":
+        if int(request.form["available_slots"]) < 0:
+            flash("Available slots cannot be negative")
+            return redirect(url_for("update_trek", trek_id=trek_id))
         trek.available_slots = int(request.form["available_slots"])
         trek.status = request.form["status"]
         db.session.commit()
@@ -584,6 +693,9 @@ def update_trek(trek_id):
 def update_booking_status(booking_id):
     if "user_id" not in session:
         flash("Please login first")
+        return redirect(url_for("login"))
+    if session.get("role") != "staff":
+        flash("Access Denied")
         return redirect(url_for("login"))
 
     booking = Bookings.query.get_or_404(booking_id)
