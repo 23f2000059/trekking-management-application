@@ -16,11 +16,7 @@ db.init_app(app)
 
 def admin():
     print("admin() function is running")
-    admin_exist=User.query.filter_by(role='admin').first()
-    """if admin_exist:
-        admin_exist.password = generate_password_hash("admin123")
-        db.session.commit()
-        print("Admin password reset")"""
+    admin_exist=User.query.filter_by(role='admin').first()   
     if admin_exist is None:
         admin_new=User(username='admin',full_name='admin',email='admin@gmail.com',phone_number='1234567890',password=generate_password_hash("admin123"),role='admin')
         db.session.add(admin_new)
@@ -623,6 +619,10 @@ def edit_profile():
         if existing_email and existing_email.id != user.id:
             flash("Email already exists")
             return redirect(url_for("edit_profile"))
+        existing_phone = User.query.filter_by(phone_number=request.form["phone_number"]).first()
+        if existing_phone and existing_phone.id != user.id:
+            flash("Phone number already exists")
+            return redirect(url_for("edit_profile"))
         user.full_name = request.form["full_name"]
         user.email = request.form["email"]
         user.phone_number = request.form["phone_number"]
@@ -748,11 +748,29 @@ def edit_staff_profile():
     user = User.query.get(session["user_id"])
 
     if request.method == "POST":
+        existing_email = User.query.filter(
+        User.email == request.form["email"],
+        User.id != user.id).first()
+
+        if existing_email:
+            flash("Email already exists")
+            return redirect(url_for("edit_staff_profile"))
+
+        existing_phone = User.query.filter(
+        User.phone_number == request.form["phone_number"],
+        User.id != user.id
+        ).first()
+
+        if existing_phone:
+            flash("Phone number already exists")
+            return redirect(url_for("edit_staff_profile"))
+
         user.full_name = request.form["full_name"]
         user.email = request.form["email"]
         user.phone_number = request.form["phone_number"]
 
         db.session.commit()
+
         flash("Profile Updated Successfully")
         return redirect(url_for("staff_profile"))
     return render_template("edit_staff_profile.html", user=user)

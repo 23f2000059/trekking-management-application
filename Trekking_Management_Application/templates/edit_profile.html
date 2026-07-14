@@ -37,6 +37,18 @@ body{
                     Edit Profile
                 </div>
         <div class="card-body">
+            {% with messages = get_flashed_messages() %}
+            {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-warning alert-dismissible fade show">
+                {{ message }}
+                <button type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
         <form method="POST">
             <label class="form-label">Full Name</label>
             <input
