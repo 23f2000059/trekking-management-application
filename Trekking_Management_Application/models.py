@@ -14,7 +14,7 @@ class User(UserMixin,db.Model):
     password=db.Column(db.String(300),nullable=False)
     role=db.Column(db.String(20),nullable=False,default='user')
     is_active=db.Column(db.Boolean,default=True)
-    approved=db.Column(db.Boolean,default=False)
+    """approved=db.Column(db.Boolean,default=False)"""
     bookings=db.relationship("Bookings",backref="user")
     staffProfile=db.relationship('StaffProfile',backref='user',uselist=False)
 

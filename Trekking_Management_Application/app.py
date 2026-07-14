@@ -15,7 +15,12 @@ print(app.config.get("SQLALCHEMY_DATABASE_URI"))
 db.init_app(app)
 
 def admin():
+    print("admin() function is running")
     admin_exist=User.query.filter_by(role='admin').first()
+    """if admin_exist:
+        admin_exist.password = generate_password_hash("admin123")
+        db.session.commit()
+        print("Admin password reset")"""
     if admin_exist is None:
         admin_new=User(username='admin',full_name='admin',email='admin@gmail.com',phone_number='1234567890',password=generate_password_hash("admin123"),role='admin')
         db.session.add(admin_new)
@@ -88,6 +93,10 @@ def login():
 
     if user is None:
         flash("username does not exist")
+        return redirect(url_for("login"))
+    
+    if not user.is_active:
+        flash("Your account has been deactivated. Please contact the administrator.")
         return redirect(url_for("login"))
     
     if not check_password_hash(user.password, password):
@@ -329,6 +338,10 @@ def add_staff():
         if User.query.filter_by(email=request.form["email"]).first():
             flash("Email already exists")
             return redirect(url_for("add_staff"))
+        
+        if User.query.filter_by(phone_number=request.form["phone_number"]).first():
+            flash("Phone number already exists")
+            return redirect(url_for("add_staff"))
 
         user = User(
             username=request.form["username"],
@@ -337,8 +350,6 @@ def add_staff():
             phone_number=request.form["phone_number"],
             password=generate_password_hash(request.form["password"]),
             role="staff",
-            approved=True
-
         )
 
         db.session.add(user)
@@ -714,6 +725,37 @@ def update_booking_status(booking_id):
         booking=booking
     )
 
+@app.route("/staff/profile")
+def staff_profile():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    if session["role"] != "staff":
+        flash("Unauthorized Access")
+        return redirect(url_for("login"))
+    user = User.query.get(session["user_id"])
+    return render_template("staff_profile.html", user=user)
+
+@app.route("/staff/edit_profile", methods=["GET", "POST"])
+def edit_staff_profile():
+    if "user_id" not in session:
+        flash("Please login first")
+        return redirect(url_for("login"))
+    if session["role"] != "staff":
+        flash("Unauthorized Access")
+        return redirect(url_for("login"))
+
+    user = User.query.get(session["user_id"])
+
+    if request.method == "POST":
+        user.full_name = request.form["full_name"]
+        user.email = request.form["email"]
+        user.phone_number = request.form["phone_number"]
+
+        db.session.commit()
+        flash("Profile Updated Successfully")
+        return redirect(url_for("staff_profile"))
+    return render_template("edit_staff_profile.html", user=user)
 
 if __name__ == "__main__":
     app.run(debug=True)
